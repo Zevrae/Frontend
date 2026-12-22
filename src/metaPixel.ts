@@ -1,3 +1,4 @@
+import { tokenUtils } from './utils/token';
 import type { Order } from './api/orders';
 
 const pixel = '2104573846981134';
@@ -69,11 +70,30 @@ function client() {
   return w.fbq;
 }
 
+// Send only consented, allowlisted data. Never include URL parameters or customer details.
+function dispatch(fb: Queue, name: string, params: { contents?: unknown[]; value?: number } = {}, orderId?: string) {
+  if (choice() !== 'yes' || !safeLocation()) return;
+  const id = orderId ? 'purchase-' + orderId : globalThis.crypto?.randomUUID?.();
+  if (!id) { fb('trackSingle', pixel, name, params); return; }
+  try {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', 'X-Ads-Consent': 'yes' };
+    const token = tokenUtils.getToken();
+    if (token) headers.Authorization = 'Bearer ' + token;
+    if (token) void fetch('/meta-events', {
+      method: 'POST', headers, keepalive: true, mode: 'same-origin', redirect: 'error',
+      referrerPolicy: 'origin',
+      body: JSON.stringify({ name, id, path: window.location.pathname,
+        items: params.contents, value: params.value })
+    }).catch(() => {});
+  } catch { /* Browser delivery can still succeed independently. */ }
+  fb('trackSingle', pixel, name, params, { eventID: id });
+}
+
 export function page(path: string) {
   try {
     const fb = client();
     if (fb && path && path !== lastPath) {
-      fb('trackSingle', pixel, 'PageView');
+      dispatch(fb, 'PageView');
       lastPath = path;
     }
   } catch { /* Analytics must never interrupt navigation. */ }
@@ -98,13 +118,13 @@ export function commerce(event: 'ViewContent' | 'AddToCart' | 'InitiateCheckout'
       num_items: contents.reduce((sum, i) => sum + i.quantity, 0),
     };
     if (!orderId) {
-      fb('trackSingle', pixel, event, params);
+      dispatch(fb, event, params);
       return;
     }
     const key = 'zevrae:purchase:' + orderId;
     if (sent.has(key)) return;
     try { if (window.sessionStorage.getItem(key)) return; } catch {}
-    fb('trackSingle', pixel, event, params, { eventID: 'purchase-' + orderId });
+    dispatch(fb, event, params, orderId);
     sent.add(key);
     try { window.sessionStorage.setItem(key, '1'); } catch {}
   } catch { /* Keep checkout independent of tracking failures. */ }
