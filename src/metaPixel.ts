@@ -111,7 +111,7 @@ export function commerce(event: 'ViewContent' | 'AddToCart' | 'InitiateCheckout'
       try {
         const key = 'store-order:' + orderId;
         if (!sessionStorage.getItem(key)) {
-          activity('OrderConfirmation');
+          activity('OrderConfirmation', undefined, orderId);
           sessionStorage.setItem(key,'1');
         }
       } catch {}
