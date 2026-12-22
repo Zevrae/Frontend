@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import type { Order } from '@/api/orders';
 
@@ -121,10 +122,35 @@ export async function POST(req: NextRequest) {
       const v = req.cookies.get(key)?.value;
       return v && /^fb\.\d+\.\d+\.[\w.-]{1,400}$/.test(v) ? v : undefined;
     };
+    // Optional contact matching is scoped to a single consenting account.
+    const contacts: { em?: string[]; ph?: string[] } = {};
+    const owner = req.headers.get('x-match-account');
+    if (owner && /^[a-f0-9]{24}$/i.test(owner) && auth?.startsWith('Bearer ')) {
+      try {
+        const response = await fetch('https://api.zevrae.com/api/auth/me', {
+          headers: { Authorization: auth }, cache:'no-store', redirect:'error',
+          signal: AbortSignal.timeout(1800)
+        });
+        if (response.ok) {
+          const json = await response.json();
+          const member = json?.data ?? json;
+          if ((member?._id || member?.id) === owner && member.is_active !== false) {
+            const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+            const email = String(member.email || '').trim().toLowerCase();
+            if (member.is_email_verified === true && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+              contacts.em = [hash(email)];
+            const raw = String(member.phone || '').replace(/[ ()-]/g, '');
+            const phone = /^[6-9]\d{9}$/.test(raw) ? '91' + raw :
+              /^\+[1-9]\d{7,14}$/.test(raw) ? raw.slice(1) : /^91[6-9]\d{9}$/.test(raw) ? raw : '';
+            if (phone && !/^(\d)\1{9}$/.test(phone.slice(-10))) contacts.ph = [hash(phone)];
+          }
+        }
+      } catch { /* Profile failures must not prevent ordinary event delivery. */ }
+    }
     const event = {
       event_name: name, event_id: id, action_source: 'website',
       event_time: Math.floor(Date.now()/1000), event_source_url: origin + path,
-      user_data: { client_ip_address: ip, client_user_agent: ua, fbp: cookie('_fbp'), fbc: cookie('_fbc') },
+      user_data: { ...contacts, client_ip_address: ip, client_user_agent: ua, fbp: cookie('_fbp'), fbc: cookie('_fbc') },
       custom_data,
     };
     // Only a signed-in homepage verification may carry a Meta test code.
