@@ -58,8 +58,13 @@ export function useCheckoutEvent(items: Parameters<typeof commerce>[1], subtotal
 export function MetaConsent() {
   const consent = useChoice();
   const path = usePathname();
-  const [analytics, setAnalytics] = useState(false);
-  useEffect(() => { setAnalytics(prefs()); }, []);
+  const stored = useSyncExternalStore(subscribe, prefs, () => false);
+  const [draft, setDraft] = useState<boolean | null>(null);
+  useEffect(() => {
+    function resetDraft() { setDraft(null); }
+    window.addEventListener('storage', resetDraft);
+    return () => window.removeEventListener('storage', resetDraft);
+  }, []);
   useEffect(() => { if (path) activity('Visit'); }, [path]);
   const [editing, setEditing] = useState(false);
   useEffect(() => {
@@ -71,8 +76,9 @@ export function MetaConsent() {
       window.localStorage.setItem(preference, allow ? 'yes' : 'no');
       syncConsent();
     } catch { /* Default to no tracking when storage is unavailable. */ }
-    setPrefs(analytics);
-    if (analytics) activity('Visit');
+    if (draft !== null) setPrefs(draft);
+    setDraft(null);
+    if (prefs()) activity('Visit');
     setEditing(false);
     window.dispatchEvent(new Event(change));
   }
@@ -86,8 +92,8 @@ export function MetaConsent() {
       className="fixed bottom-4 left-4 right-4 z-[9999] max-w-md border bg-white p-5 text-sm text-black shadow-lg">
       <p>Allow Meta Pixel cookies to measure ads? Meta will receive page visits, product activity
         and order values. You can change your choice below the footer.</p>
-      <label className="block mt-3"><input type="checkbox" checked={analytics}
-        onChange={e => setAnalytics(e.target.checked)} /> Optional store analytics. Save visits,
+      <label className="block mt-3"><input type="checkbox" checked={draft ?? stored}
+        onChange={e => setDraft(e.target.checked)} /> Optional store analytics. Save visits,
         traffic source and shopping actions for 30 days, linked to your account when signed in.
         Either button saves this separate preference.</label>
       <div className="mt-3 flex gap-3">
