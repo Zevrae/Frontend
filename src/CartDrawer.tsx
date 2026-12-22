@@ -1,4 +1,5 @@
 'use client';
+import { activity } from './storeActivity';
 
 import Image from 'next/image';
 import { ShoppingBag, X } from 'lucide-react';
@@ -22,6 +23,7 @@ export default function CartDrawer() {
   const { token } = useAuth();
 
   const handleCheckoutClick = () => {
+    activity(token ? 'CheckoutClick' : 'LoginPrompt');
     setIsCartOpen(false);
     if (!token) {
       setIsLoginModalOpen(true);
