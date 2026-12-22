@@ -1,5 +1,6 @@
 'use client';
 
+import { commerce } from '../metaPixel';
 import { create } from 'zustand';
 import { cartApi, Cart } from '../api/cart';
 import { productsApi } from '../api/products';
@@ -173,6 +174,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       });
     }
 
+    commerce('AddToCart', [{ ...newItem, quantity: addedQty }]);
     return addedQty;
   },
 
@@ -194,6 +196,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
 
   updateQuantity: (id: string, size: string, delta: number) => {
+    const before = get().items.find(i => i.id === id && i.size === size);
     const updated = get()
       .items.map((item) => {
         if (item.id === id && item.size === size) {
@@ -203,6 +206,11 @@ export const useCartStore = create<CartState>((set, get) => ({
         return item;
       })
       .filter((item) => item.quantity > 0);
+
+    const after = updated.find(i => i.id === id && i.size === size);
+    if (before && after && after.quantity > before.quantity) {
+      commerce('AddToCart', [{ ...after, quantity: after.quantity - before.quantity }]);
+    }
 
     persistCart(updated);
     set({ items: updated });
