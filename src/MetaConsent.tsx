@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
-import { choice, commerce, page, preference } from './metaPixel';
+import { choice, commerce, page, preference, syncConsent } from './metaPixel';
 
 const change = 'zevrae:consent-change';
 function subscribe(fn: () => void) {
@@ -44,14 +44,13 @@ export function MetaConsent() {
   const path = usePathname();
   const [editing, setEditing] = useState(false);
   useEffect(() => {
+    syncConsent();
     if (consent === 'yes' && path) page(window.location.pathname);
   }, [consent, path]);
   function save(allow: boolean) {
     try {
       window.localStorage.setItem(preference, allow ? 'yes' : 'no');
-      if (allow || consent === 'yes') {
-        (window as Window & { fbq?: (...args: string[]) => void }).fbq?.('consent', allow ? 'grant' : 'revoke');
-      }
+      syncConsent();
     } catch { /* Default to no tracking when storage is unavailable. */ }
     setEditing(false);
     window.dispatchEvent(new Event(change));
