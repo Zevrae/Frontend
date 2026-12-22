@@ -6,6 +6,7 @@ type Queue = ((...args: unknown[]) => void) & {
   queue: unknown[][];
   callMethod?: (...args: unknown[]) => void;
   push: Queue;
+  disablePushState: boolean;
   version: string;
   loaded: boolean;
 };
@@ -21,8 +22,28 @@ export function choice() {
   catch { return 'off'; }
 }
 
+// Meta collects the current URL and referrer, so skip credential-bearing pages entirely.
+function safeLocation() {
+  const privateUrl = /reset-password|forgot-password|[?&#](?:[^=&#]*token|password|code|signature|email|phone)=/i;
+  return !privateUrl.test(decodeURIComponent(window.location.href)) &&
+    !privateUrl.test(decodeURIComponent(document.referrer || ''));
+}
+
+let revoked = false;
+export function syncConsent() {
+  if (!initialized) return;
+  try {
+    const block = choice() !== 'yes' || !safeLocation();
+    if (block === revoked) return;
+    (window as Window & { fbq?: Queue }).fbq?.('consent', block ? 'revoke' : 'grant');
+    revoked = block;
+    if (block) lastPath = '';
+  } catch { /* An unavailable SDK must not block the storefront. */ }
+}
+
 function client() {
-  if (choice() !== 'yes') return;
+  if (choice() !== 'yes' || !safeLocation()) return;
+  syncConsent();
   const w = window as Window & { fbq?: Queue; _fbq?: Queue };
   if (initialized) return w.fbq;
   if (!w.fbq) {
@@ -32,6 +53,8 @@ function client() {
     } as Queue;
     q.queue = [];
     q.push = q;
+    // Next.js navigation is measured by page() only.
+    q.disablePushState = true;
     q.loaded = true;
     q.version = '2.0';
     w.fbq = w._fbq = q;
