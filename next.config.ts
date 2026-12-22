@@ -3,6 +3,7 @@ import type { NextConfig } from 'next';
 const isDev = process.env.NODE_ENV !== 'production';
 
 const scriptSrc = [
+  'https://connect.facebook.net',
   "'self'",
   "'unsafe-inline'",
   ...(isDev ? ["'unsafe-eval'"] : []),
@@ -11,6 +12,8 @@ const scriptSrc = [
 ].join(' ');
 
 const connectSrc = [
+  'https://www.facebook.com',
+  'https://connect.facebook.net',
   "'self'",
   ...(isDev ? ['http://localhost:5000'] : []),
   'https://api.zevrae.com',
@@ -28,7 +31,7 @@ const cspHeader = `
   default-src 'self';
   script-src ${scriptSrc};
   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com;
-  img-src 'self' data: blob: https://api.zevrae.com https://zevrae.com https://www.zevrae.com https://images.unsplash.com https://res.cloudinary.com https://cloud.appwrite.io https://*.appwrite.io https://i.ibb.co https://*.googleusercontent.com https://*.razorpay.com;
+  img-src 'self' https://www.facebook.com data: blob: https://api.zevrae.com https://zevrae.com https://www.zevrae.com https://images.unsplash.com https://res.cloudinary.com https://cloud.appwrite.io https://*.appwrite.io https://i.ibb.co https://*.googleusercontent.com https://*.razorpay.com;
   font-src 'self' data: https://fonts.gstatic.com;
   connect-src ${connectSrc};
   frame-src 'self' https://checkout.razorpay.com https://api.razorpay.com https://accounts.google.com;
