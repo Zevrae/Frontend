@@ -1,5 +1,6 @@
 'use client';
 
+import { activity, prefs, setPrefs } from './storeActivity';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import { choice, commerce, page, preference, syncConsent } from './metaPixel';
@@ -18,6 +19,13 @@ const useChoice = () => useSyncExternalStore(subscribe, choice, server);
 
 export function useProductView(product?: { id: string | number; price: number } | null) {
   const consent = useChoice();
+  const opted = useSyncExternalStore(subscribe, prefs, () => false);
+  const viewed = useRef('');
+  useEffect(() => {
+    const id = opted && product?.id ? String(product.id) : '';
+    if (id && id !== viewed.current) activity('Product', id);
+    viewed.current = id;
+  }, [product?.id, opted]);
   const seen = useRef('');
   useEffect(() => {
     if (!product?.id || consent !== 'yes') { seen.current = ''; return; }
@@ -30,6 +38,14 @@ export function useProductView(product?: { id: string | number; price: number } 
 
 export function useCheckoutEvent(items: Parameters<typeof commerce>[1], subtotal: number) {
   const consent = useChoice();
+  const opted = useSyncExternalStore(subscribe, prefs, () => false);
+  const recorded = useRef(false);
+  useEffect(() => {
+    if (opted && !recorded.current && items.length) {
+      activity('Checkout');
+      recorded.current = true;
+    }
+  }, [items.length, opted]);
   const started = useRef(false);
   useEffect(() => {
     if (consent !== 'yes' || !items.length || started.current) return;
@@ -42,6 +58,9 @@ export function useCheckoutEvent(items: Parameters<typeof commerce>[1], subtotal
 export function MetaConsent() {
   const consent = useChoice();
   const path = usePathname();
+  const [analytics, setAnalytics] = useState(false);
+  useEffect(() => { setAnalytics(prefs()); }, []);
+  useEffect(() => { if (path) activity('Visit'); }, [path]);
   const [editing, setEditing] = useState(false);
   useEffect(() => {
     syncConsent();
@@ -52,22 +71,28 @@ export function MetaConsent() {
       window.localStorage.setItem(preference, allow ? 'yes' : 'no');
       syncConsent();
     } catch { /* Default to no tracking when storage is unavailable. */ }
+    setPrefs(analytics);
+    if (analytics) activity('Visit');
     setEditing(false);
     window.dispatchEvent(new Event(change));
   }
   if (consent === 'off') return null;
   if (consent && !editing) return (
     <button type="button" className="block mx-auto p-3 text-xs underline"
-      onClick={() => setEditing(true)}>Ad cookie preferences</button>
+      onClick={() => setEditing(true)}>Privacy preferences</button>
   );
   return (
     <aside aria-label="Ad cookie preferences"
       className="fixed bottom-4 left-4 right-4 z-[9999] max-w-md border bg-white p-5 text-sm text-black shadow-lg">
       <p>Allow Meta Pixel cookies to measure ads? Meta will receive page visits, product activity
         and order values. You can change your choice below the footer.</p>
+      <label className="block mt-3"><input type="checkbox" checked={analytics}
+        onChange={e => setAnalytics(e.target.checked)} /> Optional store analytics. Save visits,
+        traffic source and shopping actions for 30 days, linked to your account when signed in.
+        Either button saves this separate preference.</label>
       <div className="mt-3 flex gap-3">
-        <button type="button" className="border px-4 py-2" onClick={() => save(false)}>Decline</button>
-        <button type="button" className="border px-4 py-2" onClick={() => save(true)}>Allow</button>
+        <button type="button" className="border px-4 py-2" onClick={() => save(false)}>Decline ads</button>
+        <button type="button" className="border px-4 py-2" onClick={() => save(true)}>Allow ads</button>
       </div>
     </aside>
   );
