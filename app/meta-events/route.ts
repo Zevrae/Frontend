@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.text();
     if (body.length > 16384) return stop(413);
-    const { name, id, path, items, value } = JSON.parse(body);
+    const { name, id, path, items, value, testCode } = JSON.parse(body);
     if (!allowed.has(name) || typeof id !== 'string' || typeof path !== 'string' ||
         !/^\/[a-zA-Z0-9/_-]{0,220}$/.test(path) || /password|token|auth|verify|account/i.test(path)) return stop(400);
     const purchase = name === 'Purchase';
@@ -112,16 +112,19 @@ export async function POST(req: NextRequest) {
       user_data: { client_ip_address: ip, client_user_agent: ua, fbp: cookie('_fbp'), fbc: cookie('_fbc') },
       custom_data,
     };
+    // Only a signed-in homepage verification may carry a Meta test code.
+    const test_event_code = name === 'PageView' && path === '/' &&
+      typeof testCode === 'string' && /^TEST[0-9]{4,12}$/.test(testCode) ? testCode : undefined;
     const result = await fetch('https://graph.facebook.com/v23.0/2104573846981134/events', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ data: [event] }), redirect: 'error', signal: AbortSignal.timeout(6500)
+      body: JSON.stringify({ data: [event], test_event_code }), redirect: 'error', signal: AbortSignal.timeout(6500)
     });
     const data = await result.json();
     if (!result.ok || data.events_received !== 1) {
       console.warn('Meta event rejected', name, result.status, data.error?.code);
       return stop(502);
     }
-    console.info('Meta event accepted', name);
+    console.info(test_event_code ? 'Meta test accepted' : 'Meta event accepted', name);
     return stop(204);
   } catch { return stop(400); }
 }
