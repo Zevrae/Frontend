@@ -43,8 +43,22 @@ export function syncConsent() {
   } catch { /* An unavailable SDK must not block the storefront. */ }
 }
 
+// Capture only a landing click after ad consent, before the asynchronous Pixel loads.
+function captureClick() {
+  try {
+    const ids = new URLSearchParams(window.location.search).getAll('fbclid');
+    const click = ids[0];
+    if (ids.length !== 1 || !click || !/^[A-Za-z0-9_-]{10,400}$/.test(click)) return;
+    const existing = document.cookie.split('; ').find(c => c.startsWith('_fbc='));
+    if (existing?.split('.').slice(3).join('.') === click) return;
+    document.cookie = '_fbc=fb.1.' + Date.now() + '.' + click +
+      '; Domain=zevrae.com; Path=/; Max-Age=7776000; SameSite=Lax; Secure';
+  } catch { /* Cookie restrictions must not interrupt tracking or shopping. */ }
+}
+
 function client() {
   if (choice() !== 'yes' || !safeLocation()) return;
+  captureClick();
   syncConsent();
   const w = window as Window & { fbq?: Queue; _fbq?: Queue };
   if (initialized) return w.fbq;
