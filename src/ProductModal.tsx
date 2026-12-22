@@ -1,5 +1,6 @@
 'use client';
 
+import { useProductView } from './MetaConsent';
 import React, { useState, useRef } from 'react';
 import Image from 'next/image';
 import { Minus, Plus, ShoppingCart, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -48,6 +49,7 @@ export default function ProductModal({ product, isOpen, onClose }: ProductModalP
   const { setIsLoginModalOpen } = useAuthModal();
   const { token } = useAuth();
   const router = useRouter();
+  useProductView(isOpen ? product : null);
 
   if (!product) return null;
 
