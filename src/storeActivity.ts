@@ -16,7 +16,7 @@ export function setPrefs(enabled: boolean) {
     }
   } catch { /* No storage, no collection. */ }
 }
-export function activity(kind: Action, product?: string) {
+export function activity(kind: Action, product?: string, order?: string) {
   try {
     if (!prefs() || !['www.zevrae.com','zevrae.com'].includes(location.hostname)) return;
     const path = location.pathname;
@@ -44,7 +44,7 @@ export function activity(kind: Action, product?: string) {
     if (token) headers.Authorization = 'Bearer ' + token;
     void fetch('https://api.zevrae.com/api/activity', {
       method:'POST', headers, redirect:'error', referrerPolicy:'origin', keepalive:true,
-      body:JSON.stringify({kind, session, source, section, product, consent:true})
+      body:JSON.stringify({kind, session, source, section, product, order, consent:true})
     }).catch(()=>{});
   } catch { /* Keep storefront actions independent of analytics. */ }
 }
