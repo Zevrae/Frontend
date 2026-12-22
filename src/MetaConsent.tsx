@@ -3,7 +3,8 @@
 import { activity, prefs, setPrefs, storePreference } from './storeActivity';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
-import { choice, commerce, page, preference, syncConsent } from './metaPixel';
+import { useAuthStore } from './store/authStore';
+import { matchKey, choice, commerce, page, preference, syncConsent } from './metaPixel';
 
 const change = 'zevrae:consent-change';
 function subscribe(fn: () => void) {
@@ -59,6 +60,14 @@ export function MetaConsent() {
   const consent = useChoice();
   const path = usePathname();
   const stored = useSyncExternalStore(subscribe, prefs, () => false);
+  const account = useAuthStore(s => s.user?._id || s.user?.id);
+  const key = account ? matchKey + account : '';
+  const enabled = useSyncExternalStore(subscribe, () => {
+    try { return !!key && choice() === 'yes' && localStorage.getItem(key) === 'yes'; }
+    catch { return false; }
+  }, () => false);
+  const [contact, setContact] = useState<{ key:string; yes:boolean } | null>(null);
+  const checked = contact?.key === key ? contact.yes : enabled;
   const [draft, setDraft] = useState<boolean | null>(null);
   useEffect(() => {
     function resetDraft(e: StorageEvent) { if (e.key === null || e.key === storePreference) setDraft(null); }
@@ -73,10 +82,15 @@ export function MetaConsent() {
   }, [consent, path]);
   function save(allow: boolean) {
     try {
+      if (key) {
+        if (allow && checked) localStorage.setItem(key, 'yes');
+        else localStorage.removeItem(key);
+      }
       window.localStorage.setItem(preference, allow ? 'yes' : 'no');
       syncConsent();
     } catch { /* Default to no tracking when storage is unavailable. */ }
     if (draft !== null) setPrefs(draft);
+    setContact(null);
     setDraft(null);
     if (prefs()) activity('Visit');
     setEditing(false);
@@ -92,6 +106,13 @@ export function MetaConsent() {
       className="fixed bottom-4 left-4 right-4 z-[9999] max-w-md border bg-white p-5 text-sm text-black shadow-lg">
       <p>Allow Meta Pixel cookies to measure ads? Meta will receive page visits, product activity
         and order values. You can change your choice below the footer.</p>
+      {key && <label className="block mt-3">
+        <input type="checkbox" checked={checked}
+          onChange={e => setContact({ key, yes: e.target.checked })} /> Optional Meta ad matching.
+        If you select Allow ads, share your hashed verified email and hashed profile phone number
+        with Meta to match shopping activity to your Meta account and measure ads.
+        This choice applies to this account in this browser. Uncheck and save to stop.
+      </label>}
       <label className="block mt-3"><input type="checkbox" checked={draft ?? stored}
         onChange={e => setDraft(e.target.checked)} /> Optional store analytics. Save visits,
         traffic source and shopping actions for 30 days, linked to your account when signed in.
