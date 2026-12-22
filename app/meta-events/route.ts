@@ -42,13 +42,28 @@ export async function POST(req: NextRequest) {
     let lines = items;
     let amount = value;
     const auth = req.headers.get('authorization');
-    if (!auth?.startsWith('Bearer ')) return stop(401);
+    const viewing = name === 'ViewContent';
+    if (viewing) {
+      // Validate guest and member views against the catalog, never against the cart.
+      if (!Array.isArray(lines) || lines.length !== 1 || typeof lines[0]?.id !== 'string' ||
+          !/^[a-f0-9]{24}$/i.test(lines[0].id) || lines[0].quantity !== 1) return stop(400);
+      const productId = lines[0].id;
+      const catalog = await fetch('https://api.zevrae.com/api/products/' + productId, {
+        redirect:'error', cache:'no-store', signal:AbortSignal.timeout(4000)
+      });
+      if (!catalog.ok) return stop(404);
+      const product = (await catalog.json()).data;
+      if ((product?.id || product?._id) !== productId || product.is_active === false ||
+          product.price == null) return stop(404);
+      amount = Number(product.price);
+      lines = [{ id:productId, quantity:1, item_price:amount }];
+    } else if (!auth?.startsWith('Bearer ')) return stop(401);
     const lookup = (path: string) => fetch('https://api.zevrae.com/api/' + path, {
-      headers: { Authorization: auth }, cache: 'no-store', redirect: 'error',
+      headers: { Authorization: auth! }, cache: 'no-store', redirect: 'error',
       signal: AbortSignal.timeout(5000)
     });
-    if (!purchase) {
-      // Guest interactions remain browser-only. Check the first-party session independently.
+    if (!purchase && !viewing) {
+      // Keep cart and checkout checks behind authenticated sessions.
       const cart = async () => {
         const response = await lookup('cart');
         if (!response.ok) return null;
@@ -75,7 +90,7 @@ export async function POST(req: NextRequest) {
     if (purchase) {
       const orderId = id.slice(9);
       const res = await fetch('https://api.zevrae.com/api/orders/' + orderId, {
-        headers: { Authorization: auth }, cache: 'no-store', redirect: 'error',
+        headers: { Authorization: auth! }, cache: 'no-store', redirect: 'error',
         signal: AbortSignal.timeout(5000)
       });
       if (!res.ok) return stop(403);
@@ -113,7 +128,7 @@ export async function POST(req: NextRequest) {
       custom_data,
     };
     // Only a signed-in homepage verification may carry a Meta test code.
-    const test_event_code = name === 'PageView' && path === '/' &&
+    const test_event_code = !!auth && name === 'PageView' && path === '/' &&
       typeof testCode === 'string' && /^TEST[0-9]{4,12}$/.test(testCode) ? testCode : undefined;
     const result = await fetch('https://graph.facebook.com/v23.0/2104573846981134/events', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
