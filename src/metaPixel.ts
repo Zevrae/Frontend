@@ -1,8 +1,10 @@
+import { useAuthStore } from './store/authStore';
 import { activity } from './storeActivity';
 import { tokenUtils } from './utils/token';
 import type { Order } from './api/orders';
 
 const pixel = '2104573846981134';
+export const matchKey = 'zevrae:contact-match:v1:';
 export const preference = 'zevrae:meta-consent:v1';
 type Queue = ((...args: unknown[]) => void) & {
   queue: unknown[][];
@@ -93,7 +95,15 @@ function dispatch(fb: Queue, name: string, params: { contents?: unknown[]; value
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json', 'X-Ads-Consent': 'yes' };
     const token = tokenUtils.getToken();
-    if (token && name !== 'ViewContent') headers.Authorization = 'Bearer ' + token;
+    try {
+      const member = useAuthStore.getState().user;
+      const account = member?._id || member?.id;
+      if (token && account && /^[a-f0-9]{24}$/i.test(account) &&
+          localStorage.getItem(matchKey + account) === 'yes') {
+        headers['X-Match-Account'] = account;
+      }
+    } catch { /* Contact matching defaults to off. */ }
+    if (token && (name !== 'ViewContent' || headers['X-Match-Account'])) headers.Authorization = 'Bearer ' + token;
     // This diagnostic is never persisted or forwarded to other pages.
     const testCode = name === 'PageView' && window.location.pathname === '/'
       ? /^#meta-test=(TEST[0-9]{4,12})$/.exec(window.location.hash)?.[1] : undefined;
