@@ -79,10 +79,13 @@ function dispatch(fb: Queue, name: string, params: { contents?: unknown[]; value
     const headers: Record<string, string> = { 'Content-Type': 'application/json', 'X-Ads-Consent': 'yes' };
     const token = tokenUtils.getToken();
     if (token) headers.Authorization = 'Bearer ' + token;
+    // This diagnostic is never persisted or forwarded to other pages.
+    const testCode = name === 'PageView' && window.location.pathname === '/'
+      ? /^#meta-test=(TEST[0-9]{4,12})$/.exec(window.location.hash)?.[1] : undefined;
     if (token) void fetch('/meta-events', {
       method: 'POST', headers, keepalive: true, mode: 'same-origin', redirect: 'error',
       referrerPolicy: 'origin',
-      body: JSON.stringify({ name, id, path: window.location.pathname,
+      body: JSON.stringify({ name, id, testCode, path: window.location.pathname,
         items: params.contents, value: params.value })
     }).catch(() => {});
   } catch { /* Browser delivery can still succeed independently. */ }
