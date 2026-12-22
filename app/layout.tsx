@@ -3,6 +3,7 @@ import { MetaConsent } from '@/MetaConsent';
 import Script from 'next/script';
 import '@/index.css';
 import { Providers } from '@/components/Providers';
+import { Analytics } from '@vercel/analytics/next';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://zevrae.com'),
@@ -102,6 +103,7 @@ export default function RootLayout({
         <Providers>
           {children}
         </Providers>
+        <Analytics />
         <MetaConsent />
         <Script
           src="https://accounts.google.com/gsi/client"
