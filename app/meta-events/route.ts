@@ -41,9 +41,38 @@ export async function POST(req: NextRequest) {
     if (!(purchase ? /^purchase-[a-zA-Z0-9_-]{1,80}$/ : /^[a-f0-9-]{36}$/).test(id)) return stop(400);
     let lines = items;
     let amount = value;
+    const auth = req.headers.get('authorization');
+    if (!auth?.startsWith('Bearer ')) return stop(401);
+    const lookup = (path: string) => fetch('https://api.zevrae.com/api/' + path, {
+      headers: { Authorization: auth }, cache: 'no-store', redirect: 'error',
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!purchase) {
+      // Guest interactions remain browser-only. Check the first-party session independently.
+      const cart = async () => {
+        const response = await lookup('cart');
+        if (!response.ok) return null;
+        const data = (await response.json()).data;
+        return Array.isArray(data?.items) ? data.items : null;
+      };
+      let current = await cart();
+      if (!current) return stop(401);
+      if (name === 'AddToCart' || name === 'InitiateCheckout') {
+        type Row = { product: string; quantity: number; price: number };
+        const matches = () => Array.isArray(lines) && lines.length > 0 && lines.length <= 100 &&
+          lines.every(line => current?.some((i: Row) => i.product === line.id &&
+            i.quantity >= line.quantity && Number(i.price) === line.item_price));
+        // The cart store persists optimistic updates asynchronously.
+        if (!matches() && name === 'AddToCart') {
+          await new Promise(resolve => setTimeout(resolve, 650));
+          current = await cart();
+        }
+        if (!matches()) return stop(409);
+        amount = lines.reduce((sum: number, i: { quantity: number; item_price: number }) =>
+          sum + i.quantity * i.item_price, 0);
+      }
+    }
     if (purchase) {
-      const auth = req.headers.get('authorization');
-      if (!auth?.startsWith('Bearer ')) return stop(401);
       const orderId = id.slice(9);
       const res = await fetch('https://api.zevrae.com/api/orders/' + orderId, {
         headers: { Authorization: auth }, cache: 'no-store', redirect: 'error',
