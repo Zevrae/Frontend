@@ -140,6 +140,10 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: "/reset-password/:path*",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
     ];
   },
 };
