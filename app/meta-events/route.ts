@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
           lines.every(line => current?.some((i: Row) => i.product === line.id &&
             i.quantity >= line.quantity && Number(i.price) === line.item_price));
         // The cart store persists optimistic updates asynchronously.
-        if (!matches() && name === 'AddToCart') {
+        if (!matches()) {
           await new Promise(resolve => setTimeout(resolve, 650));
           current = await cart();
         }
