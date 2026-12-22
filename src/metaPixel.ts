@@ -1,3 +1,4 @@
+import { activity } from './storeActivity';
 import { tokenUtils } from './utils/token';
 import type { Order } from './api/orders';
 
@@ -105,6 +106,16 @@ export function page(path: string) {
 export function commerce(event: 'ViewContent' | 'AddToCart' | 'InitiateCheckout' | 'Purchase',
                          items: Product[], total?: number, orderId?: string) {
   try {
+    if (event === 'AddToCart') activity('CartAdd', String(items[0]?.id));
+    if (event === 'Purchase' && orderId) {
+      try {
+        const key = 'store-order:' + orderId;
+        if (!sessionStorage.getItem(key)) {
+          activity('OrderConfirmation');
+          sessionStorage.setItem(key,'1');
+        }
+      } catch {}
+    }
     if (!items.length || (event === 'Purchase' && !orderId)) return;
     const contents = items.map(i => ({
       id: String(i.id), quantity: i.quantity ?? 1, item_price: Number(i.price),
