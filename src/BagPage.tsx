@@ -1,4 +1,5 @@
 'use client';
+import { activity } from './storeActivity';
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
@@ -251,6 +252,7 @@ export default function BagPage() {
   }, [isEmpty]);
 
   const handleCheckout = () => {
+    activity(token ? 'CheckoutClick' : 'LoginPrompt');
     if (!token) {
       setIsLoginModalOpen(true);
     } else {
