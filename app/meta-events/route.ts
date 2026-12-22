@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
     if (name !== 'PageView') {
       if (!Array.isArray(lines) || !lines.length || lines.length > 100 ||
           !Number.isFinite(amount) || amount < 0 || amount > 10000000) return stop(400);
-      const contents = [];
+      const contents: { id: string; quantity: number; item_price: number }[] = [];
       for (const line of lines) {
         const { id, quantity, item_price } = line;
         if (typeof id !== 'string' || !/^[\w.-]{1,100}$/.test(id) ||
