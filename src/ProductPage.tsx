@@ -1,5 +1,6 @@
 'use client';
 
+import { useProductView } from './MetaConsent';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'motion/react';
@@ -96,6 +97,7 @@ export default function ProductPage() {
   const { toggle: toggleWishlist, isWishlisted } = useWishlist();
 
   const [product, setProduct] = useState<ProductDetail | null>(null);
+  useProductView(product);
 
   // ── Product-page SEO ──────────────────────────────────────────────────────
   // Build title, description, and canonical from real product data once loaded.
