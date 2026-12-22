@@ -1,14 +1,14 @@
 import { tokenUtils } from './utils/token';
 
 type Action = 'Visit'|'Product'|'CartAdd'|'LoginPrompt'|'CheckoutClick'|'Checkout'|'OrderConfirmation';
-const pref = 'zevrae:store-analytics:v1';
+export const storePreference = 'zevrae:store-analytics:v1';
 let previous = '';
 export function prefs() {
-  try { return window.localStorage.getItem(pref) === 'yes'; } catch { return false; }
+  try { return window.localStorage.getItem(storePreference) === 'yes'; } catch { return false; }
 }
 export function setPrefs(enabled: boolean) {
   try {
-    window.localStorage.setItem(pref, enabled ? 'yes' : 'no');
+    window.localStorage.setItem(storePreference, enabled ? 'yes' : 'no');
     if (!enabled) {
       previous = '';
       sessionStorage.removeItem('storeActivitySession');
