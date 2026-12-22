@@ -1,5 +1,7 @@
 'use client';
 
+import { useCheckoutEvent } from './MetaConsent';
+import { purchased } from './metaPixel';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -31,6 +33,7 @@ const loadScript = (src: string) => {
 
 export default function CheckoutPage() {
   const { items, cartTotal, clearCart } = useCart();
+  useCheckoutEvent(items, cartTotal);
   // COD is not available when the cart contains any customized product.
   const hasCustomizedItem = items.some((item) =>
     item.category?.toLowerCase().includes('custom')
@@ -253,13 +256,14 @@ export default function CheckoutPage() {
           order_id: orderRes.payment.order_id,
           handler: async function (response: any) {
             try {
-              await paymentsApi.verify({
+              const verification = await paymentsApi.verify({
                 razorpay_order_id: response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature: response.razorpay_signature,
               });
 
               // Snapshot the order + cart before clearing
+              if (verification?.success === true && orderRes.success) purchased(orderRes.data);
               setCompletedOrder(orderRes.data);
               setCompletedItems([...items]);
               setCompletedPaymentMethod('PAID ONLINE');
@@ -311,6 +315,7 @@ export default function CheckoutPage() {
         });
 
         // Snapshot the order + cart before clearing
+        if (codRes.success && codRes.data?.order_status === 'placed') purchased(codRes.data);
         setCompletedOrder(codRes.data);
         setCompletedItems([...items]);
         setCompletedPaymentMethod('CASH ON DELIVERY');
