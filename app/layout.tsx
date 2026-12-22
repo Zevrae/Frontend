@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { MetaConsent } from '@/MetaConsent';
 import Script from 'next/script';
 import '@/index.css';
 import { Providers } from '@/components/Providers';
@@ -101,6 +102,7 @@ export default function RootLayout({
         <Providers>
           {children}
         </Providers>
+        <MetaConsent />
         <Script
           src="https://accounts.google.com/gsi/client"
           strategy="afterInteractive"
