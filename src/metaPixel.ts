@@ -73,14 +73,13 @@ function client() {
 // Send only consented, allowlisted data. Never include URL parameters or customer details.
 function dispatch(fb: Queue, name: string, params: { contents?: unknown[]; value?: number } = {}, orderId?: string) {
   if (choice() !== 'yes' || !safeLocation()) return;
-  const id = orderId ? 'purchase-' + orderId : crypto.randomUUID();
+  const id = orderId ? 'purchase-' + orderId : globalThis.crypto?.randomUUID?.();
+  if (!id) { fb('trackSingle', pixel, name, params); return; }
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json', 'X-Ads-Consent': 'yes' };
-    if (orderId) {
-      const token = tokenUtils.getToken();
-      if (token) headers.Authorization = 'Bearer ' + token;
-    }
-    void fetch('/meta-events', {
+    const token = tokenUtils.getToken();
+    if (token) headers.Authorization = 'Bearer ' + token;
+    if (token) void fetch('/meta-events', {
       method: 'POST', headers, keepalive: true, mode: 'same-origin', redirect: 'error',
       referrerPolicy: 'origin',
       body: JSON.stringify({ name, id, path: window.location.pathname,
