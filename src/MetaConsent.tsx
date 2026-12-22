@@ -1,6 +1,6 @@
 'use client';
 
-import { activity, prefs, setPrefs } from './storeActivity';
+import { activity, prefs, setPrefs, storePreference } from './storeActivity';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import { choice, commerce, page, preference, syncConsent } from './metaPixel';
@@ -61,7 +61,7 @@ export function MetaConsent() {
   const stored = useSyncExternalStore(subscribe, prefs, () => false);
   const [draft, setDraft] = useState<boolean | null>(null);
   useEffect(() => {
-    function resetDraft() { setDraft(null); }
+    function resetDraft(e: StorageEvent) { if (e.key === null || e.key === storePreference) setDraft(null); }
     window.addEventListener('storage', resetDraft);
     return () => window.removeEventListener('storage', resetDraft);
   }, []);
